@@ -1,0 +1,2614 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Статический полиморфизм — C#</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Nunito:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Скрипт в head предотвращает FOUC (мелькание белого фона) при загрузке темной темы -->
+    <script>
+      (function () {
+        var theme = localStorage.getItem("theme") || "system";
+        if (
+          theme === "dark" ||
+          (theme === "system" &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches)
+        ) {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      })();
+    </script>
+
+    <style>
+      :root {
+        --bg: #f5f2eb;
+        --bg2: #edeae0;
+        --bg3: #e4e0d4;
+        --card: #fffcf5;
+        --border: #d4cebc;
+        --text: #1a1714;
+        --text2: #4a4540;
+        --text3: #7a7268;
+        --accent: #c84b2f;
+        --accent2: #e06c3a;
+        --blue: #2563b0;
+        --blue2: #3b82d4;
+        --green: #1d7a4a;
+        --green2: #2a9e5e;
+        --purple: #6b35a8;
+        --yellow: #b87a00;
+        --code-bg: #1e1b16;
+        --code-text: #f0ead8;
+        --code-kw: #e0834a;
+        --code-type: #7ac0e8;
+        --code-str: #8fc88a;
+        --code-num: #d4a04a;
+        --code-comment: #7a7060;
+        --code-method: #c8a0e8;
+        --shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
+        --shadow-lg: 0 8px 40px rgba(0, 0, 0, 0.12);
+        --radius: 14px;
+        --radius-sm: 8px;
+      }
+      [data-theme="dark"] {
+        --bg: #131110;
+        --bg2: #1c1916;
+        --bg3: #24201c;
+        --card: #1e1b17;
+        --border: #3a3530;
+        --text: #f0ead8;
+        --text2: #c0b8a8;
+        --text3: #7a7060;
+        --accent: #e06c3a;
+        --accent2: #f08050;
+        --blue: #5da0e8;
+        --blue2: #7ab8f0;
+        --green: #4ac880;
+        --green2: #6ee09a;
+        --purple: #b080e8;
+        --yellow: #e0b840;
+        --code-bg: #0d0b09;
+        --shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+        --shadow-lg: 0 8px 40px rgba(0, 0, 0, 0.5);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        font-family: "Nunito", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.7;
+        transition:
+          background 0.3s,
+          color 0.3s;
+      }
+
+      /* ── HEADER ── */
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        background: var(--bg2);
+        border-bottom: 2px solid var(--border);
+        padding: 0 2rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 64px;
+        backdrop-filter: blur(12px);
+      }
+      .logo {
+        font-family: "Syne", sans-serif;
+        font-weight: 800;
+        font-size: 1.1rem;
+        color: var(--accent);
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .logo span {
+        color: var(--text);
+        font-weight: 400;
+        font-size: 0.9rem;
+      }
+
+      /* theme switcher */
+      .theme-switcher {
+        display: flex;
+        gap: 4px;
+        background: var(--bg3);
+        border-radius: 999px;
+        padding: 4px;
+        border: 1px solid var(--border);
+      }
+      .theme-btn {
+        border: none;
+        cursor: pointer;
+        border-radius: 999px;
+        padding: 5px 12px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        font-family: "Nunito", sans-serif;
+        background: transparent;
+        color: var(--text3);
+        transition: all 0.2s;
+      }
+      .theme-btn.active {
+        background: var(--card);
+        color: var(--accent);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+      }
+
+      /* ── HERO ── */
+      .hero {
+        background: var(--bg2);
+        border-bottom: 2px solid var(--border);
+        padding: 4rem 2rem 3rem;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+      }
+      .hero::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          ellipse at 50% 0%,
+          var(--accent) 0%,
+          transparent 65%
+        );
+        opacity: 0.06;
+        pointer-events: none;
+      }
+      .hero-tag {
+        display: inline-block;
+        background: var(--accent);
+        color: #fff;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 0.72rem;
+        font-weight: 600;
+        padding: 3px 12px;
+        border-radius: 999px;
+        margin-bottom: 1rem;
+        letter-spacing: 0.05em;
+      }
+      .hero h1 {
+        font-family: "Syne", sans-serif;
+        font-size: clamp(2rem, 5vw, 3.4rem);
+        font-weight: 800;
+        line-height: 1.1;
+        margin-bottom: 1rem;
+      }
+      .hero h1 em {
+        color: var(--accent);
+        font-style: normal;
+      }
+      .hero p {
+        font-size: 1.1rem;
+        color: var(--text2);
+        max-width: 640px;
+        margin: 0 auto 1.5rem;
+      }
+      .hero-badges {
+        display: flex;
+        gap: 0.6rem;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+      .badge {
+        background: var(--bg3);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 4px 14px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--text2);
+      }
+
+      /* ── LAYOUT ── */
+      .container {
+        max-width: 860px;
+        margin: 0 auto;
+        padding: 2.5rem 1.5rem;
+      }
+
+      /* ── SECTIONS ── */
+      .section {
+        margin-bottom: 3.5rem;
+      }
+      .section-title {
+        font-family: "Syne", sans-serif;
+        font-size: 1.6rem;
+        font-weight: 800;
+        margin-bottom: 1.2rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .section-title .num {
+        background: var(--accent);
+        color: #fff;
+        font-size: 0.85rem;
+        padding: 2px 8px;
+        border-radius: 6px;
+        font-weight: 700;
+      }
+
+      /* ── CARDS ── */
+      .card {
+        background: var(--card);
+        border: 1.5px solid var(--border);
+        border-radius: var(--radius);
+        padding: 1.6rem;
+        margin-bottom: 1.2rem;
+        box-shadow: var(--shadow);
+        transition:
+          box-shadow 0.2s,
+          border-color 0.2s;
+      }
+      .card:hover {
+        box-shadow: var(--shadow-lg);
+        border-color: var(--accent);
+      }
+
+      .card-title {
+        font-family: "Syne", sans-serif;
+        font-weight: 700;
+        font-size: 1.05rem;
+        margin-bottom: 0.7rem;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+
+      /* ── INFO BOXES ── */
+      .info-box {
+        border-radius: var(--radius-sm);
+        padding: 1rem 1.2rem;
+        margin: 1rem 0;
+        border-left: 4px solid;
+        font-size: 0.95rem;
+      }
+      .info-box.tip {
+        background: color-mix(in srgb, var(--blue) 8%, var(--bg));
+        border-color: var(--blue);
+      }
+      .info-box.warn {
+        background: color-mix(in srgb, var(--yellow) 10%, var(--bg));
+        border-color: var(--yellow);
+      }
+      .info-box.success {
+        background: color-mix(in srgb, var(--green) 8%, var(--bg));
+        border-color: var(--green);
+      }
+      .info-box.accent {
+        background: color-mix(in srgb, var(--accent) 8%, var(--bg));
+        border-color: var(--accent);
+      }
+      .info-box > strong:first-child {
+        display: block;
+        margin-bottom: 0.3rem;
+        font-size: 0.9rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .info-box.tip strong {
+        color: var(--blue);
+      }
+      .info-box.warn strong {
+        color: var(--yellow);
+      }
+      .info-box.success strong {
+        color: var(--green);
+      }
+      .info-box.accent strong {
+        color: var(--accent);
+      }
+
+      /* ── CODE BLOCKS ── */
+      .code-wrap {
+        background: var(--code-bg);
+        border-radius: var(--radius);
+        overflow: hidden;
+        margin: 1rem 0;
+        box-shadow: var(--shadow);
+        border: 1.5px solid rgba(255, 255, 255, 0.04);
+      }
+      .code-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.6rem 1rem;
+        background: rgba(255, 255, 255, 0.04);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      }
+      .code-dots {
+        display: flex;
+        gap: 6px;
+      }
+      .code-dots span {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+      }
+      .code-dots span:nth-child(1) {
+        background: #ff5f57;
+      }
+      .code-dots span:nth-child(2) {
+        background: #febc2e;
+      }
+      .code-dots span:nth-child(3) {
+        background: #28c840;
+      }
+      .code-label {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 0.7rem;
+        color: rgba(255, 255, 255, 0.3);
+      }
+      .copy-btn {
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: rgba(255, 255, 255, 0.5);
+        border-radius: 6px;
+        padding: 3px 10px;
+        font-size: 0.72rem;
+        cursor: pointer;
+        font-family: "JetBrains Mono", monospace;
+        transition: all 0.2s;
+      }
+      .copy-btn:hover {
+        background: rgba(255, 255, 255, 0.14);
+        color: rgba(255, 255, 255, 0.9);
+      }
+      .copy-btn.copied {
+        color: #28c840;
+        border-color: #28c840;
+      }
+
+      pre {
+        margin: 0;
+        padding: 1.2rem 1.4rem;
+        overflow-x: auto;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 0.85rem;
+        line-height: 1.75;
+        color: var(--code-text);
+      }
+
+      /* syntax highlight classes */
+      .kw {
+        color: var(--code-kw);
+        font-weight: 600;
+      }
+      .ty {
+        color: var(--code-type);
+      }
+      .st {
+        color: var(--code-str);
+      }
+      .nu {
+        color: var(--code-num);
+      }
+      .cm {
+        color: var(--code-comment);
+        font-style: italic;
+      }
+      .mt {
+        color: var(--code-method);
+      }
+      .cl {
+        color: #f0c060;
+      }
+
+      /* ── COMPARISON TABLE ── */
+      .compare-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.9rem;
+        margin: 1rem 0;
+      }
+      .compare-table th {
+        background: var(--bg3);
+        padding: 0.7rem 1rem;
+        text-align: left;
+        font-family: "Syne", sans-serif;
+        font-weight: 700;
+        border-bottom: 2px solid var(--border);
+        font-size: 0.85rem;
+      }
+      .compare-table td {
+        padding: 0.65rem 1rem;
+        border-bottom: 1px solid var(--border);
+      }
+      .compare-table tr:last-child td {
+        border-bottom: none;
+      }
+      .compare-table tr:hover td {
+        background: var(--bg2);
+      }
+      .yes {
+        color: var(--green2);
+        font-weight: 700;
+      }
+      .no {
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      /* ── ACCORDION ── */
+      .accordion-item {
+        border: 1.5px solid var(--border);
+        border-radius: var(--radius-sm);
+        margin-bottom: 0.6rem;
+        overflow: hidden;
+        transition: border-color 0.2s;
+      }
+      .accordion-item.open {
+        border-color: var(--accent);
+      }
+      .accordion-head {
+        padding: 0.9rem 1.2rem;
+        cursor: pointer;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: var(--card);
+        font-weight: 700;
+        font-size: 0.95rem;
+        user-select: none;
+        transition: background 0.15s;
+      }
+      .accordion-head:hover {
+        background: var(--bg2);
+      }
+      .accordion-arrow {
+        font-size: 1rem;
+        transition: transform 0.3s;
+        color: var(--accent);
+      }
+      .accordion-item.open .accordion-arrow {
+        transform: rotate(180deg);
+      }
+      .accordion-body {
+        max-height: 0;
+        overflow: hidden;
+        transition:
+          max-height 0.4s ease,
+          padding 0.3s;
+        background: var(--bg2);
+        padding: 0 1.2rem;
+        font-size: 0.92rem;
+        color: var(--text2);
+      }
+      .accordion-body.open {
+        max-height: 1800px;
+        padding: 1rem 1.2rem;
+      }
+
+      /* ── QUIZ ── */
+      .quiz-card {
+        background: var(--card);
+        border: 2px solid var(--border);
+        border-radius: var(--radius);
+        padding: 1.6rem;
+        margin: 1.5rem 0;
+      }
+      .quiz-q {
+        font-weight: 700;
+        font-size: 1rem;
+        margin-bottom: 1rem;
+      }
+      .quiz-options {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      .quiz-opt {
+        padding: 0.7rem 1rem;
+        border: 1.5px solid var(--border);
+        border-radius: var(--radius-sm);
+        cursor: pointer;
+        font-size: 0.9rem;
+        background: var(--bg2);
+        color: var(--text);
+        transition: all 0.2s;
+        font-family: "Nunito", sans-serif;
+        text-align: left;
+      }
+      .quiz-opt:hover:not(:disabled) {
+        border-color: var(--accent);
+        background: var(--bg3);
+      }
+      .quiz-opt.correct {
+        background: color-mix(in srgb, var(--green) 15%, var(--bg));
+        border-color: var(--green2);
+        color: var(--green2);
+        font-weight: 700;
+      }
+      .quiz-opt.wrong {
+        background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+        border-color: var(--accent);
+        color: var(--accent);
+        font-weight: 700;
+      }
+      .quiz-feedback {
+        margin-top: 0.8rem;
+        padding: 0.7rem 1rem;
+        border-radius: var(--radius-sm);
+        font-size: 0.88rem;
+        display: none;
+        font-weight: 600;
+      }
+      .quiz-feedback.show {
+        display: block;
+      }
+      .quiz-feedback.ok {
+        background: color-mix(in srgb, var(--green) 12%, var(--bg));
+        color: var(--green2);
+      }
+      .quiz-feedback.fail {
+        background: color-mix(in srgb, var(--accent) 10%, var(--bg));
+        color: var(--accent);
+      }
+      .quiz-next {
+        margin-top: 0.8rem;
+        padding: 0.55rem 1.2rem;
+        background: var(--accent);
+        color: #fff;
+        border: none;
+        border-radius: var(--radius-sm);
+        font-family: "Nunito", sans-serif;
+        font-weight: 700;
+        cursor: pointer;
+        font-size: 0.88rem;
+        display: none;
+        transition: background 0.2s;
+      }
+      .quiz-next:hover {
+        background: var(--accent2);
+      }
+      .quiz-next.show {
+        display: inline-block;
+      }
+
+      /* ── STEP VISUAL ── */
+      .steps {
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+        margin: 1rem 0;
+      }
+      .step {
+        display: flex;
+        gap: 1rem;
+        align-items: flex-start;
+        padding: 0.9rem 1rem;
+        background: var(--bg2);
+        border-radius: var(--radius-sm);
+        border-left: 3px solid var(--accent);
+      }
+      .step-num {
+        min-width: 28px;
+        height: 28px;
+        background: var(--accent);
+        color: #fff;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 0.82rem;
+        font-family: "Syne", sans-serif;
+      }
+      .step-content {
+        font-size: 0.9rem;
+        color: var(--text2);
+      }
+      .step-content strong {
+        color: var(--text);
+      }
+
+      /* ── OVERLOAD VISUAL ── */
+      .overload-demo {
+        background: var(--bg2);
+        border-radius: var(--radius);
+        padding: 1.2rem;
+        margin: 1rem 0;
+        border: 1.5px solid var(--border);
+      }
+      .overload-demo h4 {
+        font-size: 0.85rem;
+        color: var(--text3);
+        margin-bottom: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .sig-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+      }
+      .sig {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 0.82rem;
+        padding: 0.5rem 0.8rem;
+        border-radius: 6px;
+        background: var(--code-bg);
+        border-left: 3px solid;
+      }
+      .sig:nth-child(1) {
+        border-color: #e0834a;
+      }
+      .sig:nth-child(2) {
+        border-color: #7ac0e8;
+      }
+      .sig:nth-child(3) {
+        border-color: #8fc88a;
+      }
+      .sig:nth-child(4) {
+        border-color: #d4a04a;
+      }
+      .sig:nth-child(5) {
+        border-color: #c8a0e8;
+      }
+      .sig .arrow {
+        color: var(--text3);
+      }
+
+      /* ── PILL TAGS ── */
+      .tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin: 0.6rem 0;
+      }
+      .tag {
+        font-size: 0.75rem;
+        font-weight: 700;
+        padding: 2px 10px;
+        border-radius: 999px;
+        font-family: "JetBrains Mono", monospace;
+      }
+      .tag.blue {
+        background: color-mix(in srgb, var(--blue) 15%, var(--bg));
+        color: var(--blue);
+      }
+      .tag.green {
+        background: color-mix(in srgb, var(--green) 15%, var(--bg));
+        color: var(--green2);
+      }
+      .tag.accent {
+        background: color-mix(in srgb, var(--accent) 15%, var(--bg));
+        color: var(--accent);
+      }
+      .tag.purple {
+        background: color-mix(in srgb, var(--purple) 15%, var(--bg));
+        color: var(--purple);
+      }
+
+      /* ── INTERACTIVE OUTPUT ── */
+      .run-block {
+        margin: 1rem 0;
+      }
+      .run-btn {
+        background: var(--green2);
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        padding: 0.55rem 1.2rem;
+        font-size: 0.88rem;
+        font-weight: 700;
+        font-family: "Nunito", sans-serif;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        transition:
+          background 0.2s,
+          transform 0.15s;
+        margin-bottom: 0.6rem;
+      }
+      .run-btn:hover {
+        background: var(--green);
+        transform: translateY(-1px);
+      }
+      .run-btn:active {
+        transform: translateY(0);
+      }
+      .output-box {
+        background: var(--code-bg);
+        border-radius: 8px;
+        padding: 0.8rem 1.2rem;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 0.82rem;
+        color: #8fc88a;
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        min-height: 40px;
+        display: none;
+      }
+      .output-box.show {
+        display: block;
+        animation: fadeIn 0.3s;
+      }
+      .output-line {
+        margin: 2px 0;
+      }
+      .output-label {
+        color: rgba(255, 255, 255, 0.3);
+        margin-right: 0.5rem;
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(4px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      /* ── PROGRESS BAR ── */
+      .progress-bar {
+        position: fixed;
+        top: 64px;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: var(--border);
+        z-index: 99;
+      }
+      .progress-fill {
+        height: 100%;
+        background: var(--accent);
+        width: 0%;
+        transition: width 0.1s;
+        border-radius: 0 2px 2px 0;
+      }
+
+      /* ── TOC ── */
+      .toc {
+        background: var(--card);
+        border: 1.5px solid var(--border);
+        border-radius: var(--radius);
+        padding: 1.2rem 1.4rem;
+        margin-bottom: 2.5rem;
+      }
+      .toc h3 {
+        font-family: "Syne", sans-serif;
+        font-size: 0.95rem;
+        margin-bottom: 0.8rem;
+        color: var(--text3);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      .toc ol {
+        padding-left: 1.2rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+      }
+      .toc a {
+        color: var(--text2);
+        font-size: 0.9rem;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .toc a:hover {
+        color: var(--accent);
+      }
+
+      /* ── FOOTER ── */
+      footer {
+        text-align: center;
+        padding: 2rem;
+        border-top: 2px solid var(--border);
+        color: var(--text3);
+        font-size: 0.85rem;
+        background: var(--bg2);
+      }
+
+      /* ── DIVIDER ── */
+      .divider {
+        border: none;
+        border-top: 2px dashed var(--border);
+        margin: 2rem 0;
+      }
+
+      p {
+        margin-bottom: 0.8rem;
+      }
+      p:last-child {
+        margin-bottom: 0;
+      }
+
+      ul.nice {
+        padding-left: 1.4rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+        font-size: 0.95rem;
+        color: var(--text2);
+      }
+      ul.nice li::marker {
+        color: var(--accent);
+      }
+
+      code {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 0.85em;
+        background: var(--bg3);
+        padding: 1px 5px;
+        border-radius: 4px;
+        color: var(--accent);
+      }
+
+      @media (max-width: 600px) {
+        header {
+          padding: 0 1rem;
+        }
+        .hero {
+          padding: 2.5rem 1rem 2rem;
+        }
+        .container {
+          padding: 1.5rem 1rem;
+        }
+        .theme-btn {
+          padding: 5px 8px;
+          font-size: 0.7rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="logo">⚡ C# <span>/ Статический полиморфизм</span></div>
+      <div class="theme-switcher">
+        <button class="theme-btn" id="btn-light" onclick="setTheme('light')">
+          ☀️ Светлая
+        </button>
+        <button class="theme-btn" id="btn-dark" onclick="setTheme('dark')">
+          🌙 Темная
+        </button>
+        <button
+          class="theme-btn active"
+          id="btn-system"
+          onclick="setTheme('system')"
+        >
+          💻 Системная
+        </button>
+      </div>
+    </header>
+
+    <div class="progress-bar">
+      <div class="progress-fill" id="progress"></div>
+    </div>
+
+    <section class="hero">
+      <h1>Статический<br /><em>полиморфизм</em></h1>
+      <div class="hero-badges">
+        <span class="badge">📚 Теория</span>
+        <span class="badge">💻 Примеры</span>
+        <span class="badge">🎮 Интерактив</span>
+      </div>
+    </section>
+
+    <main class="container">
+      <!-- TOC -->
+      <nav class="toc">
+        <h3>📋 Содержание</h3>
+        <ol>
+          <li><a href="#intro">Что такое полиморфизм?</a></li>
+          <li>
+            <a href="#definition">Статический полиморфизм — определение</a>
+          </li>
+          <li><a href="#overload-methods">Перегрузка методов</a></li>
+          <li><a href="#overload-ops">Перегрузка операторов</a></li>
+          <li><a href="#quiz">Проверь себя 🧠</a></li>
+        </ol>
+      </nav>
+
+      <!-- ───────────────────── SECTION 1 ───────────────────── -->
+      <section class="section" id="intro">
+        <h2 class="section-title">
+          <span class="num">01</span> Что такое полиморфизм? 🦎
+        </h2>
+
+        <div class="card">
+          <p>
+            Представь, что у тебя есть кнопка «воспроизвести» на пульте от
+            телевизора, музыкального плеера и DVD-проигрывателя. Каждый раз
+            кнопка <strong>одинаковая</strong>, но делает
+            <strong>разные вещи</strong> в зависимости от устройства. Это и есть
+            идея полиморфизма!
+          </p>
+          <p>
+            В программировании <strong>полиморфизм</strong> (от греческого
+            «много форм») — это возможность одного имени означать разные
+            действия или формы.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🔀 Два вида полиморфизма в C#</div>
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th>Свойство</th>
+                <th>🔴 Динамический</th>
+                <th>🟢 Статический</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Другое название</td>
+                <td>Runtime / позднее связывание</td>
+                <td>Compile-time / раннее связывание</td>
+              </tr>
+              <tr>
+                <td>Когда решается</td>
+                <td>Во время выполнения</td>
+                <td>Во время компиляции</td>
+              </tr>
+              <tr>
+                <td>Механизм</td>
+                <td>Переопределение методов (<code>override</code>)</td>
+                <td>Перегрузка методов/операторов</td>
+              </tr>
+              <tr>
+                <td>Скорость</td>
+                <td>Немного медленнее</td>
+                <td>⚡ Быстрее</td>
+              </tr>
+              <tr>
+                <td>В этом материале</td>
+                <td class="no">✗ Не рассматриваем</td>
+                <td class="yes">✓ Рассматриваем!</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="info-box tip">
+            <strong>💡 Примечание</strong>
+            В этом материале мы изучаем только
+            <strong>статический полиморфизм</strong>.
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────────────── SECTION 2 ───────────────────── -->
+      <section class="section" id="definition">
+        <h2 class="section-title">
+          <span class="num">02</span> Статический полиморфизм 📖
+        </h2>
+
+        <div class="card">
+          <div class="card-title">📌 Определение</div>
+          <div class="info-box accent">
+            <strong>🎯 Статический полиморфизм</strong>
+            Это способность программы иметь несколько методов или операторов с
+            <strong>одинаковым именем</strong>, но
+            <strong>разными параметрами</strong>. Компилятор сам решает, какой
+            именно метод вызвать еще <em>до запуска программы</em>.
+          </div>
+          <p>Два главных способа реализовать статический полиморфизм в C#:</p>
+          <div class="steps">
+            <div class="step">
+              <div class="step-num">1</div>
+              <div class="step-content">
+                <strong>Перегрузка методов (Method Overloading)</strong> —
+                несколько методов с одинаковым именем, но разными параметрами.
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-num">2</div>
+              <div class="step-content">
+                <strong>Перегрузка операторов (Operator Overloading)</strong> —
+                определение собственного поведения для операторов (+, -, *, == и
+                т.д.) для своих классов.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🍕 Аналогия из реальной жизни</div>
+          <p>
+            Представь официанта в пиццерии. Ты говоришь «заказать пиццу» — и он
+            одинаково понимает все варианты:
+          </p>
+          <ul class="nice">
+            <li>«Заказать пиццу» (стандартная — Маргарита)</li>
+            <li>«Заказать пиццу <em>Пеперони</em>» (с названием)</li>
+            <li>
+              «Заказать пиццу <em>Пеперони</em>, <em>большой размер</em>» (с
+              названием и размером)
+            </li>
+            <li>
+              «Заказать пиццу <em>Пеперони</em>, <em>большая</em>,
+              <em>острая</em>» (со всеми деталями)
+            </li>
+          </ul>
+          <p>
+            Одна «команда» — разные варианты параметров. Точно так же и в C#! 🎉
+          </p>
+        </div>
+      </section>
+
+      <hr class="divider" />
+
+      <!-- ───────────────────── SECTION 3 ───────────────────── -->
+      <section class="section" id="overload-methods">
+        <h2 class="section-title">
+          <span class="num">03</span> Перегрузка методов 🔧
+        </h2>
+
+        <div class="card">
+          <p>
+            <strong>Перегрузка методов</strong> — это когда в одном классе есть
+            несколько методов с одинаковым именем, но они отличаются:
+          </p>
+          <ul class="nice">
+            <li>🔢 <strong>количеством</strong> параметров</li>
+            <li>🏷️ <strong>типами</strong> параметров</li>
+            <li>📐 <strong>порядком</strong> параметров</li>
+          </ul>
+          <div class="info-box warn">
+            <strong>⚠️ Важно!</strong>
+            Тип, который <em>возвращается</em> методом,
+            <strong>НЕ</strong> является отличием для перегрузки. Если два
+            метода отличаются только возвращаемым типом — это ошибка!
+          </div>
+        </div>
+
+        <!-- Example 1 -->
+        <div class="card">
+          <div class="card-title">🧮 Пример 1 — Подсчет суммы</div>
+          <div class="tags">
+            <span class="tag blue">разное количество параметров</span>
+            <span class="tag green">базовый пример</span>
+          </div>
+          <p>
+            Давай напишем метод <code>Sum</code>, который умеет складывать 2, 3
+            или 4 числа:
+          </p>
+
+          <div class="code-wrap">
+            <div class="code-header">
+              <div class="code-dots">
+                <span></span><span></span><span></span>
+              </div>
+              <span class="code-label">Calculator.cs</span>
+              <button class="copy-btn" onclick="copyCode(this)">copy</button>
+            </div>
+            <pre><span class="kw">class</span> <span class="cl">Calculator</span>
+{
+    <span class="cm">// 🔹 Версия 1: два числа</span>
+    <span class="kw">public</span> <span class="kw">static</span> <span class="ty">int</span> <span class="mt">Sum</span>(<span class="ty">int</span> a, <span class="ty">int</span> b)
+    {
+        <span class="kw">return</span> a + b;
+    }
+
+    <span class="cm">// 🔹 Версия 2: три числа</span>
+    <span class="kw">public</span> <span class="kw">static</span> <span class="ty">int</span> <span class="mt">Sum</span>(<span class="ty">int</span> a, <span class="ty">int</span> b, <span class="ty">int</span> c)
+    {
+        <span class="kw">return</span> a + b + c;
+    }
+
+    <span class="cm">// 🔹 Версия 3: четыре числа</span>
+    <span class="kw">public</span> <span class="kw">static</span> <span class="ty">int</span> <span class="mt">Sum</span>(<span class="ty">int</span> a, <span class="ty">int</span> b, <span class="ty">int</span> c, <span class="ty">int</span> d)
+    {
+        <span class="kw">return</span> a + b + c + d;
+    }
+}
+
+<span class="cm">// Использование:</span>
+<span class="kw">int</span> r1 = <span class="cl">Calculator</span>.<span class="mt">Sum</span>(<span class="nu">10</span>, <span class="nu">20</span>);           <span class="cm">// → 30</span>
+<span class="kw">int</span> r2 = <span class="cl">Calculator</span>.<span class="mt">Sum</span>(<span class="nu">10</span>, <span class="nu">20</span>, <span class="nu">30</span>);        <span class="cm">// → 60</span>
+<span class="kw">int</span> r3 = <span class="cl">Calculator</span>.<span class="mt">Sum</span>(<span class="nu">10</span>, <span class="nu">20</span>, <span class="nu">30</span>, <span class="nu">40</span>);   <span class="cm">// → 100</span></pre>
+          </div>
+
+          <div class="run-block">
+            <button class="run-btn" onclick="runDemo('demo1')">
+              ▶ Запустить пример
+            </button>
+            <div class="output-box" id="demo1">
+              <div class="output-line">
+                <span class="output-label">&gt;</span> Sum(10, 20) =
+                <span style="color: #7ac0e8">30</span>
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> Sum(10, 20, 30) =
+                <span style="color: #7ac0e8">60</span>
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> Sum(10, 20, 30, 40) =
+                <span style="color: #7ac0e8">100</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="overload-demo">
+            <h4>📊 Сигнатуры метода Sum</h4>
+            <div class="sig-list">
+              <div class="sig">
+                <span class="mt">Sum</span>(<span class="ty">int</span> a,
+                <span class="ty">int</span> b) <span class="arrow">→</span>
+                <span class="ty">int</span>
+              </div>
+              <div class="sig">
+                <span class="mt">Sum</span>(<span class="ty">int</span> a,
+                <span class="ty">int</span> b, <span class="ty">int</span> c)
+                <span class="arrow">→</span> <span class="ty">int</span>
+              </div>
+              <div class="sig">
+                <span class="mt">Sum</span>(<span class="ty">int</span> a,
+                <span class="ty">int</span> b, <span class="ty">int</span> c,
+                <span class="ty">int</span> d) <span class="arrow">→</span>
+                <span class="ty">int</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Example 2 -->
+        <div class="card">
+          <div class="card-title">✏️ Пример 2 — Печать сообщений</div>
+          <div class="tags">
+            <span class="tag blue">разные типы параметров</span>
+            <span class="tag accent">строки и числа</span>
+          </div>
+          <p>
+            Метод <code>Print</code>, который может выводить разные типы данных:
+          </p>
+
+          <div class="code-wrap">
+            <div class="code-header">
+              <div class="code-dots">
+                <span></span><span></span><span></span>
+              </div>
+              <span class="code-label">Printer.cs</span>
+              <button class="copy-btn" onclick="copyCode(this)">copy</button>
+            </div>
+            <pre><span class="kw">class</span> <span class="cl">Printer</span>
+{
+    <span class="cm">// 🔹 Принимает строку</span>
+    <span class="kw">public</span> <span class="kw">static</span> <span class="ty">void</span> <span class="mt">Print</span>(<span class="ty">string</span> text)
+    {
+        Console.<span class="mt">WriteLine</span>(<span class="st">$"📝 Текст: {text}"</span>);
+    }
+
+    <span class="cm">// 🔹 Принимает целое число</span>
+    <span class="kw">public</span> <span class="kw">static</span> <span class="ty">void</span> <span class="mt">Print</span>(<span class="ty">int</span> number)
+    {
+        Console.<span class="mt">WriteLine</span>(<span class="st">$"🔢 Число: {number}"</span>);
+    }
+
+    <span class="cm">// 🔹 Принимает дробное число</span>
+    <span class="kw">public</span> <span class="kw">static</span> <span class="ty">void</span> <span class="mt">Print</span>(<span class="ty">double</span> number)
+    {
+        Console.<span class="mt">WriteLine</span>(<span class="st">$"📊 Дробное: {number}"</span>);
+    }
+
+    <span class="cm">// 🔹 Принимает логическое значение</span>
+    <span class="kw">public</span> <span class="kw">static</span> <span class="ty">void</span> <span class="mt">Print</span>(<span class="ty">bool</span> flag)
+    {
+        <span class="ty">string</span> label = flag ? <span class="st">"✅ Да"</span> : <span class="st">"❌ Нет"</span>;
+        Console.<span class="mt">WriteLine</span>(<span class="st">$"Булевое: {label}"</span>);
+    }
+}
+
+<span class="cm">// Использование:</span>
+<span class="cl">Printer</span>.<span class="mt">Print</span>(<span class="st">"Привет, мир!"</span>);  <span class="cm">// 📝 Текст: Привет, мир!</span>
+<span class="cl">Printer</span>.<span class="mt">Print</span>(<span class="nu">42</span>);              <span class="cm">// 🔢 Число: 42</span>
+<span class="cl">Printer</span>.<span class="mt">Print</span>(<span class="nu">3.14</span>);            <span class="cm">// 📊 Дробное: 3.14</span>
+<span class="cl">Printer</span>.<span class="mt">Print</span>(<span class="kw">true</span>);            <span class="cm">// Булевое: ✅ Да</span></pre>
+          </div>
+
+          <div class="run-block">
+            <button class="run-btn" onclick="runDemo('demo2')">
+              ▶ Запустить пример
+            </button>
+            <div class="output-box" id="demo2">
+              <div class="output-line">
+                <span class="output-label">&gt;</span> 📝 Текст: Привет, мир!
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> 🔢 Число: 42
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> 📊 Дробное: 3.14
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> Булевое: ✅ Да
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Example 3 -->
+        <div class="card">
+          <div class="card-title">🎨 Пример 3 — Рисование фигур</div>
+          <div class="tags">
+            <span class="tag purple">разное количество и типы</span>
+            <span class="tag green">практический пример</span>
+          </div>
+          <p>
+            Класс <code>Shape</code> с методом <code>Draw</code>, который рисует
+            разные фигуры:
+          </p>
+
+          <div class="code-wrap">
+            <div class="code-header">
+              <div class="code-dots">
+                <span></span><span></span><span></span>
+              </div>
+              <span class="code-label">Shape.cs</span>
+              <button class="copy-btn" onclick="copyCode(this)">copy</button>
+            </div>
+            <pre><span class="kw">class</span> <span class="cl">Shape</span>
+{
+    <span class="cm">// 🔹 Рисует круг по радиусу</span>
+    <span class="kw">public</span> <span class="ty">void</span> <span class="mt">Draw</span>(<span class="ty">double</span> radius)
+    {
+        <span class="ty">double</span> area = Math.PI * radius * radius;
+        Console.<span class="mt">WriteLine</span>(<span class="st">$"⭕ Круг: радиус={radius}, площадь={area:F2}"</span>);
+    }
+
+    <span class="cm">// 🔹 Рисует прямоугольник по ширине и высоте</span>
+    <span class="kw">public</span> <span class="ty">void</span> <span class="mt">Draw</span>(<span class="ty">double</span> width, <span class="ty">double</span> height)
+    {
+        <span class="ty">double</span> area = width * height;
+        Console.<span class="mt">WriteLine</span>(<span class="st">$"▭ Прямоугольник: {width}×{height}, площадь={area}"</span>);
+    }
+
+    <span class="cm">// 🔹 Рисует прямоугольник с цветом</span>
+    <span class="kw">public</span> <span class="ty">void</span> <span class="mt">Draw</span>(<span class="ty">double</span> width, <span class="ty">double</span> height, <span class="ty">string</span> color)
+    {
+        Console.<span class="mt">WriteLine</span>(<span class="st">$"🎨 {color} прямоугольник: {width}×{height}"</span>);
+    }
+
+    <span class="cm">// 🔹 Рисует треугольник по трем сторонам</span>
+    <span class="kw">public</span> <span class="ty">void</span> <span class="mt">Draw</span>(<span class="ty">double</span> a, <span class="ty">double</span> b, <span class="ty">double</span> c)
+    {
+        <span class="kw">double</span> p = (a + b + c) / <span class="nu">2</span>;
+        <span class="kw">double</span> area = Math.<span class="mt">Sqrt</span>(p * (p-a) * (p-b) * (p-c));
+        Console.<span class="mt">WriteLine</span>(<span class="st">$"🔺 Треугольник: {a},{b},{c}, площадь={area:F2}"</span>);
+    }
+}
+
+<span class="cm">// Использование:</span>
+<span class="cl">Shape</span> s = <span class="kw">new</span> <span class="cl">Shape</span>();
+s.<span class="mt">Draw</span>(<span class="nu">5.0</span>);                         <span class="cm">// ⭕ Круг</span>
+s.<span class="mt">Draw</span>(<span class="nu">4.0</span>, <span class="nu">6.0</span>);                   <span class="cm">// ▭ Прямоугольник</span>
+s.<span class="mt">Draw</span>(<span class="nu">4.0</span>, <span class="nu">6.0</span>, <span class="st">"синий"</span>);         <span class="cm">// 🎨 Цветной</span>
+s.<span class="mt">Draw</span>(<span class="nu">3.0</span>, <span class="nu">4.0</span>, <span class="nu">5.0</span>);             <span class="cm">// 🔺 Треугольник</span></pre>
+          </div>
+
+          <div class="run-block">
+            <button class="run-btn" onclick="runDemo('demo3')">
+              ▶ Запустить пример
+            </button>
+            <div class="output-box" id="demo3">
+              <div class="output-line">
+                <span class="output-label">&gt;</span> ⭕ Круг: радиус=5,
+                площадь=78.54
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> ▭ Прямоугольник: 4×6,
+                площадь=24
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> 🎨 синий прямоугольник:
+                4×6
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> 🔺 Треугольник: 3,4,5,
+                площадь=6.00
+              </div>
+            </div>
+          </div>
+
+          <div class="info-box tip">
+            <strong>💡 Как компилятор выбирает метод?</strong>
+            Компилятор смотрит на <strong>количество и тип</strong> переданных
+            аргументов. <code>Draw(5.0)</code> — один аргумент, значит это круг.
+            <code>Draw(4.0, 6.0)</code> — два аргумента, значит прямоугольник.
+            Всё решается еще до запуска!
+          </div>
+        </div>
+
+        <!-- Example 4: Greeting -->
+        <div class="card">
+          <div class="card-title">
+            👋 Пример 4 — Персонализированное приветствие
+          </div>
+          <div class="tags">
+            <span class="tag blue">необязательные параметры vs перегрузка</span>
+          </div>
+          <p>
+            Метод <code>Greet</code> для разных вариантов приветствия — от
+            простого до детального:
+          </p>
+
+          <div class="code-wrap">
+            <div class="code-header">
+              <div class="code-dots">
+                <span></span><span></span><span></span>
+              </div>
+              <span class="code-label">Greeter.cs</span>
+              <button class="copy-btn" onclick="copyCode(this)">copy</button>
+            </div>
+            <pre><span class="kw">class</span> <span class="cl">Greeter</span>
+{
+    <span class="cm">// 🔹 Простое приветствие</span>
+    <span class="kw">public</span> <span class="kw">static</span> <span class="ty">void</span> <span class="mt">Greet</span>()
+    {
+        Console.<span class="mt">WriteLine</span>(<span class="st">"👋 Привет!"</span>);
+    }
+
+    <span class="cm">// 🔹 Приветствие по имени</span>
+    <span class="kw">public</span> <span class="kw">static</span> <span class="ty">void</span> <span class="mt">Greet</span>(<span class="ty">string</span> name)
+    {
+        Console.<span class="mt">WriteLine</span>(<span class="st">$"👋 Привет, {name}!"</span>);
+    }
+
+    <span class="cm">// 🔹 Приветствие по имени и возрасту</span>
+    <span class="kw">public</span> <span class="kw">static</span> <span class="ty">void</span> <span class="mt">Greet</span>(<span class="ty">string</span> name, <span class="ty">int</span> age)
+    {
+        Console.<span class="mt">WriteLine</span>(<span class="st">$"👋 Привет, {name}! Тебе {age} лет."</span>);
+    }
+
+    <span class="cm">// 🔹 Приветствие с пожеланием</span>
+    <span class="kw">public</span> <span class="kw">static</span> <span class="ty">void</span> <span class="mt">Greet</span>(<span class="ty">string</span> name, <span class="ty">int</span> age, <span class="ty">string</span> wish)
+    {
+        Console.<span class="mt">WriteLine</span>(<span class="st">$"🎉 Привет, {name}! {age} лет — {wish}!"</span>);
+    }
+}
+
+<span class="cl">Greeter</span>.<span class="mt">Greet</span>();
+<span class="cl">Greeter</span>.<span class="mt">Greet</span>(<span class="st">"Алексей"</span>);
+<span class="cl">Greeter</span>.<span class="mt">Greet</span>(<span class="st">"Мария"</span>, <span class="nu">25</span>);
+<span class="cl">Greeter</span>.<span class="mt">Greet</span>(<span class="st">"Иван"</span>, <span class="nu">18</span>, <span class="st">"это отличный возраст"</span>);</pre>
+          </div>
+
+          <div class="run-block">
+            <button class="run-btn" onclick="runDemo('demo4')">
+              ▶ Запустить пример
+            </button>
+            <div class="output-box" id="demo4">
+              <div class="output-line">
+                <span class="output-label">&gt;</span> 👋 Привет!
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> 👋 Привет, Алексей!
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> 👋 Привет, Мария! Тебе 25
+                лет.
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> 🎉 Привет, Иван! 18 лет —
+                это отличный возраст!
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Example 5: порядок параметрів -->
+        <div class="card">
+          <div class="card-title">🔀 Пример 5 — Порядок параметров</div>
+          <div class="tags">
+            <span class="tag accent">разный порядок типов</span>
+          </div>
+          <p>
+            Перегрузка может отличаться и <strong>порядком</strong> типов
+            параметров:
+          </p>
+
+          <div class="code-wrap">
+            <div class="code-header">
+              <div class="code-dots">
+                <span></span><span></span><span></span>
+              </div>
+              <span class="code-label">Order.cs</span>
+              <button class="copy-btn" onclick="copyCode(this)">copy</button>
+            </div>
+            <pre><span class="kw">class</span> <span class="cl">Formatter</span>
+{
+    <span class="cm">// 🔹 (string, int): строка сначала</span>
+    <span class="kw">public</span> <span class="kw">static</span> <span class="ty">string</span> <span class="mt">Format</span>(<span class="ty">string</span> label, <span class="ty">int</span> count)
+    {
+        <span class="kw">return</span> <span class="st">$"{label}: {count} шт."</span>;
+    }
+
+    <span class="cm">// 🔹 (int, string): число сначала</span>
+    <span class="kw">public</span> <span class="kw">static</span> <span class="ty">string</span> <span class="mt">Format</span>(<span class="ty">int</span> count, <span class="ty">string</span> unit)
+    {
+        <span class="kw">return</span> <span class="st">$"{count} {unit}"</span>;
+    }
+}
+
+Console.<span class="mt">WriteLine</span>(<span class="cl">Formatter</span>.<span class="mt">Format</span>(<span class="st">"Яблоки"</span>, <span class="nu">5</span>));   <span class="cm">// Яблоки: 5 шт.</span>
+Console.<span class="mt">WriteLine</span>(<span class="cl">Formatter</span>.<span class="mt">Format</span>(<span class="nu">5</span>, <span class="st">"кг"</span>));        <span class="cm">// 5 кг</span></pre>
+          </div>
+
+          <div class="info-box warn">
+            <strong>⚠️ Совет</strong>
+            Хотя C# позволяет отличать методы порядком параметров, на практике
+            это может запутать. Лучше давать четкие и интуитивные названия
+            методам или ясно документировать разницу.
+          </div>
+        </div>
+
+        <!-- Accordion: часті питання -->
+        <div class="card">
+          <div class="card-title">❓ Частые вопросы</div>
+          <div id="accordion1">
+            <div class="accordion-item">
+              <div class="accordion-head" onclick="toggleAccordion(this)">
+                Зачем перегрузка, если можно дать разные имена методам?
+                <span class="accordion-arrow">▼</span>
+              </div>
+              <div class="accordion-body">
+                Представь: тебе нужно «показать» число, строку, массив. Без
+                перегрузки: <code>ShowInt</code>, <code>ShowString</code>,
+                <code>ShowArray</code> — 3 разных имени надо помнить. С
+                перегрузкой: просто <code>Show</code> — и компилятор сам
+                разберется! Код становится более читабельным и простым в
+                использовании.
+              </div>
+            </div>
+            <div class="accordion-item">
+              <div class="accordion-head" onclick="toggleAccordion(this)">
+                Можно ли перегружать методы в разных классах?
+                <span class="accordion-arrow">▼</span>
+              </div>
+              <div class="accordion-body">
+                Перегрузка — это про <strong>один класс</strong>. В разных
+                классах методы могут иметь одинаковые имена, но это уже либо не
+                перегрузка, либо переопределение (override). Перегрузка —
+                исключительно в пределах одного класса или через наследование
+                (inherited overloads).
+              </div>
+            </div>
+            <div class="accordion-item">
+              <div class="accordion-head" onclick="toggleAccordion(this)">
+                Считаются ли конструкторы перегрузкой?
+                <span class="accordion-arrow">▼</span>
+              </div>
+              <div class="accordion-body">
+                <strong>Да!</strong> Конструкторы тоже можно перегружать. Ты
+                можешь иметь <code>new Person()</code>,
+                <code>new Person("Иван")</code>,
+                <code>new Person("Иван", 25)</code> — это классический пример
+                перегрузки конструктора.
+              </div>
+            </div>
+            <div class="accordion-item">
+              <div class="accordion-head" onclick="toggleAccordion(this)">
+                Можно ли перегружать по возвращаемому типу?
+                <span class="accordion-arrow">▼</span>
+              </div>
+              <div class="accordion-body">
+                <strong>Нет!</strong> C# не позволяет различать методы только по
+                возвращаемому типу. Если два метода имеют одинаковое имя и
+                одинаковые параметры, но разные типы возврата — это
+                <strong>ошибка компиляции</strong>. Компилятор не будет знать,
+                какой метод вызвать.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Example 6: Constructor overloading -->
+        <div class="card">
+          <div class="card-title">🏗️ Пример 6 — Перегрузка конструкторов</div>
+          <div class="tags">
+            <span class="tag purple">конструкторы</span>
+            <span class="tag green">практически важно</span>
+          </div>
+
+          <div class="code-wrap">
+            <div class="code-header">
+              <div class="code-dots">
+                <span></span><span></span><span></span>
+              </div>
+              <span class="code-label">Person.cs</span>
+              <button class="copy-btn" onclick="copyCode(this)">copy</button>
+            </div>
+            <pre><span class="kw">class</span> <span class="cl">Person</span>
+{
+    <span class="kw">public</span> <span class="ty">string</span> Name;
+    <span class="kw">public</span> <span class="ty">int</span>    Age;
+    <span class="kw">public</span> <span class="ty">string</span> City;
+
+    <span class="cm">// 🔹 Конструктор по умолчанию</span>
+    <span class="kw">public</span> <span class="mt">Person</span>()
+    {
+        Name = <span class="st">"Неизвестный"</span>;
+        Age  = <span class="nu">0</span>;
+        City = <span class="st">"Неизвестно"</span>;
+    }
+
+    <span class="cm">// 🔹 Только имя</span>
+    <span class="kw">public</span> <span class="mt">Person</span>(<span class="ty">string</span> name)
+    {
+        Name = name;
+        Age  = <span class="nu">0</span>;
+        City = <span class="st">"Неизвестно"</span>;
+    }
+
+    <span class="cm">// 🔹 Имя и возраст</span>
+    <span class="kw">public</span> <span class="mt">Person</span>(<span class="ty">string</span> name, <span class="ty">int</span> age)
+    {
+        Name = name;
+        Age  = age;
+        City = <span class="st">"Неизвестно"</span>;
+    }
+
+    <span class="cm">// 🔹 Все поля</span>
+    <span class="kw">public</span> <span class="mt">Person</span>(<span class="ty">string</span> name, <span class="ty">int</span> age, <span class="ty">string</span> city)
+    {
+        Name = name;
+        Age  = age;
+        City = city;
+    }
+
+    <span class="kw">public</span> <span class="kw">override</span> <span class="ty">string</span> <span class="mt">ToString</span>()
+        => <span class="st">$"👤 {Name}, {Age} г., {City}"</span>;
+}
+
+<span class="cm">// Использование:</span>
+<span class="kw">var</span> p1 = <span class="kw">new</span> <span class="cl">Person</span>();
+<span class="kw">var</span> p2 = <span class="kw">new</span> <span class="cl">Person</span>(<span class="st">"Елена"</span>);
+<span class="kw">var</span> p3 = <span class="kw">new</span> <span class="cl">Person</span>(<span class="st">"Михаил"</span>, <span class="nu">30</span>);
+<span class="kw">var</span> p4 = <span class="kw">new</span> <span class="cl">Person</span>(<span class="st">"София"</span>, <span class="nu">22</span>, <span class="st">"Киев"</span>);</pre>
+          </div>
+
+          <div class="run-block">
+            <button class="run-btn" onclick="runDemo('demo6')">
+              ▶ Запустить пример
+            </button>
+            <div class="output-box" id="demo6">
+              <div class="output-line">
+                <span class="output-label">&gt;</span> 👤 Неизвестный, 0 г.,
+                Неизвестно
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> 👤 Елена, 0 г.,
+                Неизвестно
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> 👤 Михаил, 30 г.,
+                Неизвестно
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> 👤 София, 22 г., Киев
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <hr class="divider" />
+
+      <!-- ───────────────────── SECTION 4 ───────────────────── -->
+      <section class="section" id="overload-ops">
+        <h2 class="section-title">
+          <span class="num">04</span> Перегрузка операторов ⚙️
+        </h2>
+
+        <div class="card">
+          <p>
+            <strong>Перегрузка операторов</strong> — это возможность определить,
+            как оператор (<code>+</code>, <code>-</code>, <code>*</code>,
+            <code>==</code> и т.д.) ведет себя с твоими
+            <em>собственными классами</em>.
+          </p>
+
+          <div class="info-box accent">
+            <strong>🎯 Почему это полезно?</strong>
+            Представь класс <code>Vector2D</code>. Вместо
+            <code>v1.Add(v2)</code> ты можешь написать просто
+            <code>v1 + v2</code> — интуитивно и красиво!
+          </div>
+
+          <p>Синтаксис перегрузки оператора:</p>
+          <div class="code-wrap">
+            <div class="code-header">
+              <div class="code-dots">
+                <span></span><span></span><span></span>
+              </div>
+              <span class="code-label">Синтаксис</span>
+            </div>
+            <pre><span class="kw">public</span> <span class="kw">static</span> <span class="ty">ТипВозврата</span> <span class="kw">operator</span> <span class="mt">⊕</span>(<span class="ty">Тип</span> a, <span class="ty">Тип</span> b)
+{
+    <span class="cm">// логика операции</span>
+    <span class="kw">return</span> результат;
+}</pre>
+          </div>
+        </div>
+
+        <!-- Operators table -->
+        <div class="card">
+          <div class="card-title">📋 Какие операторы можно перегрузить?</div>
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th>Категория</th>
+                <th>Операторы</th>
+                <th>Перегрузка</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Арифметические</td>
+                <td><code>+ - * / %</code></td>
+                <td class="yes">✓ Да</td>
+              </tr>
+              <tr>
+                <td>Сравнения</td>
+                <td><code>== != &lt; &gt; &lt;= &gt;=</code></td>
+                <td class="yes">✓ Да (парами)</td>
+              </tr>
+              <tr>
+                <td>Унарные</td>
+                <td><code>+ - ! ~ ++ --</code></td>
+                <td class="yes">✓ Да</td>
+              </tr>
+              <tr>
+                <td>Побитовые</td>
+                <td><code>&amp; | ^ &lt;&lt; &gt;&gt;</code></td>
+                <td class="yes">✓ Да</td>
+              </tr>
+              <tr>
+                <td>Присваивания</td>
+                <td><code>+= -= *= /=</code></td>
+                <td class="no">✗ Нет (авто)</td>
+              </tr>
+              <tr>
+                <td>Логические</td>
+                <td><code>&amp;&amp; ||</code></td>
+                <td class="no">✗ Нет</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="info-box tip">
+            <strong>💡 Парная перегрузка</strong>
+            <code>==</code> и <code>!=</code> нужно перегружать вместе. Так же
+            <code>&lt;</code> с <code>&gt;</code>, и <code>&lt;=</code> с
+            <code>&gt;=</code>. Если перегрузишь только один — ошибка
+            компиляции!
+          </div>
+        </div>
+
+        <!-- Op Example 1: Vector -->
+        <div class="card">
+          <div class="card-title">📐 Пример 7 — Вектор на плоскости</div>
+          <div class="tags">
+            <span class="tag green">математика</span>
+          </div>
+
+          <div class="code-wrap">
+            <div class="code-header">
+              <div class="code-dots">
+                <span></span><span></span><span></span>
+              </div>
+              <span class="code-label">Vector2D.cs</span>
+              <button class="copy-btn" onclick="copyCode(this)">copy</button>
+            </div>
+            <pre><span class="kw">class</span> <span class="cl">Vector2D</span>
+{
+    <span class="kw">public</span> <span class="ty">double</span> X, Y;
+
+    <span class="kw">public</span> <span class="mt">Vector2D</span>(<span class="ty">double</span> x, <span class="ty">double</span> y)
+    {
+        X = x; Y = y;
+    }
+
+    <span class="cm">// ➕ Сложение векторов</span>
+    <span class="kw">public</span> <span class="kw">static</span> <span class="cl">Vector2D</span> <span class="kw">operator</span> +(<span class="cl">Vector2D</span> a, <span class="cl">Vector2D</span> b)
+        => <span class="kw">new</span> <span class="cl">Vector2D</span>(a.X + b.X, a.Y + b.Y);
+
+    <span class="cm">// ➖ Вычитание векторов</span>
+    <span class="kw">public</span> <span class="kw">static</span> <span class="cl">Vector2D</span> <span class="kw">operator</span> -(<span class="cl">Vector2D</span> a, <span class="cl">Vector2D</span> b)
+        => <span class="kw">new</span> <span class="cl">Vector2D</span>(a.X - b.X, a.Y - b.Y);
+
+    <span class="cm">// ✖️ Умножение на число (вектор * число)</span>
+    <span class="kw">public</span> <span class="kw">static</span> <span class="cl">Vector2D</span> <span class="kw">operator</span> *(<span class="cl">Vector2D</span> v, <span class="ty">double</span> k)
+        => <span class="kw">new</span> <span class="cl">Vector2D</span>(v.X * k, v.Y * k);
+
+    <span class="cm">// ➖ Унарный минус (отрицание вектора)</span>
+    <span class="kw">public</span> <span class="kw">static</span> <span class="cl">Vector2D</span> <span class="kw">operator</span> -(<span class="cl">Vector2D</span> v)
+        => <span class="kw">new</span> <span class="cl">Vector2D</span>(-v.X, -v.Y);
+
+    <span class="kw">public</span> <span class="kw">override</span> <span class="ty">string</span> <span class="mt">ToString</span>()
+        => <span class="st">$"({X}, {Y})"</span>;
+}
+
+<span class="cm">// Использование:</span>
+<span class="kw">var</span> v1 = <span class="kw">new</span> <span class="cl">Vector2D</span>(<span class="nu">2</span>, <span class="nu">3</span>);
+<span class="kw">var</span> v2 = <span class="kw">new</span> <span class="cl">Vector2D</span>(<span class="nu">1</span>, <span class="nu">4</span>);
+
+Console.<span class="mt">WriteLine</span>(v1 + v2);   <span class="cm">// (3, 7)</span>
+Console.<span class="mt">WriteLine</span>(v1 - v2);   <span class="cm">// (1, -1)</span>
+Console.<span class="mt">WriteLine</span>(v1 * <span class="nu">3</span>);    <span class="cm">// (6, 9)</span>
+Console.<span class="mt">WriteLine</span>(-v1);       <span class="cm">// (-2, -3)</span></pre>
+          </div>
+
+          <div class="run-block">
+            <button class="run-btn" onclick="runDemo('demo7')">
+              ▶ Запустить пример
+            </button>
+            <div class="output-box" id="demo7">
+              <div class="output-line">
+                <span class="output-label">&gt;</span> v1 + v2 =
+                <span style="color: #7ac0e8">(3, 7)</span>
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> v1 - v2 =
+                <span style="color: #7ac0e8">(1, -1)</span>
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> v1 * 3 =
+                <span style="color: #7ac0e8">(6, 9)</span>
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> -v1 =
+                <span style="color: #7ac0e8">(-2, -3)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Op Example 2: Fraction -->
+        <div class="card">
+          <div class="card-title">🍕 Пример 8 — Дроби</div>
+          <div class="tags">
+            <span class="tag accent">+ - * /</span>
+            <span class="tag purple">== !=</span>
+          </div>
+
+          <div class="code-wrap">
+            <div class="code-header">
+              <div class="code-dots">
+                <span></span><span></span><span></span>
+              </div>
+              <span class="code-label">Fraction.cs</span>
+              <button class="copy-btn" onclick="copyCode(this)">copy</button>
+            </div>
+            <pre><span class="kw">class</span> <span class="cl">Fraction</span>
+{
+    <span class="kw">public</span> <span class="ty">int</span> Num;   <span class="cm">// числитель</span>
+    <span class="kw">public</span> <span class="ty">int</span> Den;   <span class="cm">// знаменатель</span>
+
+    <span class="kw">public</span> <span class="mt">Fraction</span>(<span class="ty">int</span> num, <span class="ty">int</span> den)
+    {
+        Num = num; Den = den;
+        <span class="mt">Simplify</span>();
+    }
+
+    <span class="kw">private</span> <span class="ty">void</span> <span class="mt">Simplify</span>()
+    {
+        <span class="ty">int</span> g = <span class="mt">GCD</span>(Math.<span class="mt">Abs</span>(Num), Math.<span class="mt">Abs</span>(Den));
+        Num /= g; Den /= g;
+        <span class="kw">if</span> (Den < <span class="nu">0</span>) { Num = -Num; Den = -Den; }
+    }
+
+    <span class="kw">private static</span> <span class="ty">int</span> <span class="mt">GCD</span>(<span class="ty">int</span> a, <span class="ty">int</span> b)
+        => b == <span class="nu">0</span> ? a : <span class="mt">GCD</span>(b, a % b);
+
+    <span class="cm">// ➕ a/b + c/d = (ad+bc)/bd</span>
+    <span class="kw">public static</span> <span class="cl">Fraction</span> <span class="kw">operator</span> +(<span class="cl">Fraction</span> a, <span class="cl">Fraction</span> b)
+        => <span class="kw">new</span> <span class="cl">Fraction</span>(a.Num*b.Den + b.Num*a.Den, a.Den*b.Den);
+
+    <span class="cm">// ➖ a/b - c/d = (ad-bc)/bd</span>
+    <span class="kw">public static</span> <span class="cl">Fraction</span> <span class="kw">operator</span> -(<span class="cl">Fraction</span> a, <span class="cl">Fraction</span> b)
+        => <span class="kw">new</span> <span class="cl">Fraction</span>(a.Num*b.Den - b.Num*a.Den, a.Den*b.Den);
+
+    <span class="cm">// ✖️ a/b * c/d = ac/bd</span>
+    <span class="kw">public static</span> <span class="cl">Fraction</span> <span class="kw">operator</span> *(<span class="cl">Fraction</span> a, <span class="cl">Fraction</span> b)
+        => <span class="kw">new</span> <span class="cl">Fraction</span>(a.Num*b.Num, a.Den*b.Den);
+
+    <span class="cm">// ➗ a/b ÷ c/d = ad/bc</span>
+    <span class="kw">public static</span> <span class="cl">Fraction</span> <span class="kw">operator</span> /(<span class="cl">Fraction</span> a, <span class="cl">Fraction</span> b)
+        => <span class="kw">new</span> <span class="cl">Fraction</span>(a.Num*b.Den, a.Den*b.Num);
+
+    <span class="cm">// = Равенство</span>
+    <span class="kw">public static</span> <span class="ty">bool</span> <span class="kw">operator</span> ==(<span class="cl">Fraction</span> a, <span class="cl">Fraction</span> b)
+        => a.Num == b.Num && a.Den == b.Den;
+    <span class="kw">public static</span> <span class="ty">bool</span> <span class="kw">operator</span> !=(<span class="cl">Fraction</span> a, <span class="cl">Fraction</span> b)
+        => !(a == b);
+
+    <span class="kw">public override</span> <span class="ty">string</span> <span class="mt">ToString</span>()
+        => Den == <span class="nu">1</span> ? <span class="st">$"{Num}"</span> : <span class="st">$"{Num}/{Den}"</span>;
+}
+
+<span class="kw">var</span> half    = <span class="kw">new</span> <span class="cl">Fraction</span>(<span class="nu">1</span>, <span class="nu">2</span>);   <span class="cm">// 1/2</span>
+<span class="kw">var</span> third   = <span class="kw">new</span> <span class="cl">Fraction</span>(<span class="nu">1</span>, <span class="nu">3</span>);   <span class="cm">// 1/3</span>
+
+Console.<span class="mt">WriteLine</span>(half + third);  <span class="cm">// 5/6</span>
+Console.<span class="mt">WriteLine</span>(half - third);  <span class="cm">// 1/6</span>
+Console.<span class="mt">WriteLine</span>(half * third);  <span class="cm">// 1/6</span>
+Console.<span class="mt">WriteLine</span>(half / third);  <span class="cm">// 3/2</span></pre>
+          </div>
+
+          <div class="run-block">
+            <button class="run-btn" onclick="runDemo('demo8')">
+              ▶ Запустить пример
+            </button>
+            <div class="output-box" id="demo8">
+              <div class="output-line">
+                <span class="output-label">&gt;</span> 1/2 + 1/3 =
+                <span style="color: #8fc88a">5/6</span>
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> 1/2 - 1/3 =
+                <span style="color: #8fc88a">1/6</span>
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> 1/2 * 1/3 =
+                <span style="color: #8fc88a">1/6</span>
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> 1/2 / 1/3 =
+                <span style="color: #8fc88a">3/2</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Op Example 3: Matrix -->
+        <div class="card">
+          <div class="card-title">🧱 Пример 9 — Класс Температура</div>
+          <div class="tags">
+            <span class="tag blue">+ - сравнение</span>
+            <span class="tag accent">реальный сценарий</span>
+          </div>
+          <p>Класс <code>Temperature</code> для работы с температурами:</p>
+
+          <div class="code-wrap">
+            <div class="code-header">
+              <div class="code-dots">
+                <span></span><span></span><span></span>
+              </div>
+              <span class="code-label">Temperature.cs</span>
+              <button class="copy-btn" onclick="copyCode(this)">copy</button>
+            </div>
+            <pre><span class="kw">class</span> <span class="cl">Temperature</span>
+{
+    <span class="kw">public</span> <span class="ty">double</span> Celsius;
+
+    <span class="kw">public</span> <span class="mt">Temperature</span>(<span class="ty">double</span> celsius)
+        => Celsius = celsius;
+
+    <span class="cm">// ➕ Температура + градусы</span>
+    <span class="kw">public static</span> <span class="cl">Temperature</span> <span class="kw">operator</span> +(<span class="cl">Temperature</span> t, <span class="ty">double</span> degrees)
+        => <span class="kw">new</span> <span class="cl">Temperature</span>(t.Celsius + degrees);
+
+    <span class="cm">// ➖ Температура - градусы</span>
+    <span class="kw">public static</span> <span class="cl">Temperature</span> <span class="kw">operator</span> -(<span class="cl">Temperature</span> t, <span class="ty">double</span> degrees)
+        => <span class="kw">new</span> <span class="cl">Temperature</span>(t.Celsius - degrees);
+
+    <span class="cm">// 🌡️ Разница между двумя температурами</span>
+    <span class="kw">public static</span> <span class="ty">double</span> <span class="kw">operator</span> -(<span class="cl">Temperature</span> a, <span class="cl">Temperature</span> b)
+        => a.Celsius - b.Celsius;
+
+    <span class="cm">// 🔥 Сравнение</span>
+    <span class="kw">public static</span> <span class="ty">bool</span> <span class="kw">operator</span> >(<span class="cl">Temperature</span> a, <span class="cl">Temperature</span> b)
+        => a.Celsius > b.Celsius;
+    <span class="kw">public static</span> <span class="ty">bool</span> <span class="kw">operator</span> <(<span class="cl">Temperature</span> a, <span class="cl">Temperature</span> b)
+        => a.Celsius < b.Celsius;
+
+    <span class="kw">public</span> <span class="ty">double</span> ToFahrenheit() => Celsius * <span class="nu">9</span>/<span class="nu">5.0</span> + <span class="nu">32</span>;
+
+    <span class="kw">public override</span> <span class="ty">string</span> <span class="mt">ToString</span>()
+        => <span class="st">$"{Celsius}°C ({ToFahrenheit():F1}°F)"</span>;
+}
+
+<span class="kw">var</span> morning  = <span class="kw">new</span> <span class="cl">Temperature</span>(<span class="nu">8</span>);
+<span class="kw">var</span> midday   = <span class="kw">new</span> <span class="cl">Temperature</span>(<span class="nu">24</span>);
+<span class="kw">var</span> warmer   = morning + <span class="nu">5</span>;
+
+Console.<span class="mt">WriteLine</span>(morning);               <span class="cm">// 8°C (46.4°F)</span>
+Console.<span class="mt">WriteLine</span>(warmer);                <span class="cm">// 13°C (55.4°F)</span>
+Console.<span class="mt">WriteLine</span>(midday - morning);      <span class="cm">// разница = 16</span>
+Console.<span class="mt">WriteLine</span>(midday > morning);      <span class="cm">// True</span></pre>
+          </div>
+
+          <div class="run-block">
+            <button class="run-btn" onclick="runDemo('demo9')">
+              ▶ Запустить пример
+            </button>
+            <div class="output-box" id="demo9">
+              <div class="output-line">
+                <span class="output-label">&gt;</span> morning =
+                <span style="color: #d4a04a">8°C (46.4°F)</span>
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> morning + 5 =
+                <span style="color: #d4a04a">13°C (55.4°F)</span>
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> midday - morning =
+                <span style="color: #d4a04a">16°C</span>
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> midday > morning →
+                <span style="color: #8fc88a">True ✅</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Op Example 4: Money -->
+        <div class="card">
+          <div class="card-title">💰 Пример 10 — Класс Деньги</div>
+          <div class="tags">
+            <span class="tag green">финансовые операции</span>
+            <span class="tag purple">== != &lt; &gt;</span>
+          </div>
+
+          <div class="code-wrap">
+            <div class="code-header">
+              <div class="code-dots">
+                <span></span><span></span><span></span>
+              </div>
+              <span class="code-label">Money.cs</span>
+              <button class="copy-btn" onclick="copyCode(this)">copy</button>
+            </div>
+            <pre><span class="kw">class</span> <span class="cl">Money</span>
+{
+    <span class="kw">public</span> <span class="ty">decimal</span> Amount;
+    <span class="kw">public</span> <span class="ty">string</span>  Currency;
+
+    <span class="kw">public</span> <span class="mt">Money</span>(<span class="ty">decimal</span> amount, <span class="ty">string</span> currency)
+    {
+        Amount = amount; Currency = currency;
+    }
+
+    <span class="cm">// ➕ Добавить деньги (одинаковая валюта)</span>
+    <span class="kw">public static</span> <span class="cl">Money</span> <span class="kw">operator</span> +(<span class="cl">Money</span> a, <span class="cl">Money</span> b)
+    {
+        <span class="kw">if</span> (a.Currency != b.Currency)
+            <span class="kw">throw new</span> <span class="cl">InvalidOperationException</span>(<span class="st">"Разные валюты!"</span>);
+        <span class="kw">return new</span> <span class="cl">Money</span>(a.Amount + b.Amount, a.Currency);
+    }
+
+    <span class="cm">// ✖️ Умножение на коэффициент</span>
+    <span class="kw">public static</span> <span class="cl">Money</span> <span class="kw">operator</span> *(<span class="cl">Money</span> m, <span class="ty">decimal</span> factor)
+        => <span class="kw">new</span> <span class="cl">Money</span>(m.Amount * factor, m.Currency);
+
+    <span class="cm">// 🔍 Сравнение</span>
+    <span class="kw">public static</span> <span class="ty">bool</span> <span class="kw">operator</span> >(<span class="cl">Money</span> a, <span class="cl">Money</span> b) => a.Amount > b.Amount;
+    <span class="kw">public static</span> <span class="ty">bool</span> <span class="kw">operator</span> <(<span class="cl">Money</span> a, <span class="cl">Money</span> b) => a.Amount < b.Amount;
+    <span class="kw">public static</span> <span class="ty">bool</span> <span class="kw">operator</span> ==(<span class="cl">Money</span> a, <span class="cl">Money</span> b)
+        => a.Amount == b.Amount && a.Currency == b.Currency;
+    <span class="kw">public static</span> <span class="ty">bool</span> <span class="kw">operator</span> !=(<span class="cl">Money</span> a, <span class="cl">Money</span> b) => !(a == b);
+
+    <span class="kw">public override</span> <span class="ty">string</span> <span class="mt">ToString</span>()
+        => <span class="st">$"{Amount:N2} {Currency}"</span>;
+}
+
+<span class="kw">var</span> price    = <span class="kw">new</span> <span class="cl">Money</span>(<span class="nu">1500</span>, <span class="st">"UAH"</span>);
+<span class="kw">var</span> discount = <span class="kw">new</span> <span class="cl">Money</span>(<span class="nu">200</span>, <span class="st">"UAH"</span>);
+<span class="kw">var</span> total    = price + discount;
+<span class="kw">var</span> doubled  = price * <span class="nu">2</span>;
+
+Console.<span class="mt">WriteLine</span>(total);           <span class="cm">// 1 700.00 UAH</span>
+Console.<span class="mt">WriteLine</span>(doubled);          <span class="cm">// 3 000.00 UAH</span>
+Console.<span class="mt">WriteLine</span>(price > discount);  <span class="cm">// True</span></pre>
+          </div>
+
+          <div class="run-block">
+            <button class="run-btn" onclick="runDemo('demo10')">
+              ▶ Запустить пример
+            </button>
+            <div class="output-box" id="demo10">
+              <div class="output-line">
+                <span class="output-label">&gt;</span> price + discount =
+                <span style="color: #8fc88a">1 700.00 UAH</span>
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> price * 2 =
+                <span style="color: #8fc88a">3 000.00 UAH</span>
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> price > discount →
+                <span style="color: #8fc88a">True ✅</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Op Example 5: Increment -->
+        <div class="card">
+          <div class="card-title">⏫ Пример 11 — Счетчик (++ и --)</div>
+          <div class="tags">
+            <span class="tag blue">унарные операторы</span>
+            <span class="tag accent">++ --</span>
+          </div>
+
+          <div class="code-wrap">
+            <div class="code-header">
+              <div class="code-dots">
+                <span></span><span></span><span></span>
+              </div>
+              <span class="code-label">Counter.cs</span>
+              <button class="copy-btn" onclick="copyCode(this)">copy</button>
+            </div>
+            <pre><span class="kw">class</span> <span class="cl">Counter</span>
+{
+    <span class="kw">public</span> <span class="ty">int</span> Value;
+
+    <span class="kw">public</span> <span class="mt">Counter</span>(<span class="ty">int</span> value) => Value = value;
+
+    <span class="cm">// ++ увеличивает на 1</span>
+    <span class="kw">public static</span> <span class="cl">Counter</span> <span class="kw">operator</span> ++(<span class="cl">Counter</span> c)
+        => <span class="kw">new</span> <span class="cl">Counter</span>(c.Value + <span class="nu">1</span>);
+
+    <span class="cm">// -- уменьшает на 1</span>
+    <span class="kw">public static</span> <span class="cl">Counter</span> <span class="kw">operator</span> --(<span class="cl">Counter</span> c)
+        => <span class="kw">new</span> <span class="cl">Counter</span>(c.Value - <span class="nu">1</span>);
+
+    <span class="cm">// ! проверяет, пуст ли счетчик</span>
+    <span class="kw">public static</span> <span class="ty">bool</span> <span class="kw">operator</span> !(<span class="cl">Counter</span> c)
+        => c.Value == <span class="nu">0</span>;
+
+    <span class="kw">public override</span> <span class="ty">string</span> <span class="mt">ToString</span>() => <span class="st">$"Счетчик: {Value}"</span>;
+}
+
+<span class="kw">var</span> c = <span class="kw">new</span> <span class="cl">Counter</span>(<span class="nu">5</span>);
+Console.<span class="mt">WriteLine</span>(c);      <span class="cm">// Счетчик: 5</span>
+c++;
+Console.<span class="mt">WriteLine</span>(c);      <span class="cm">// Счетчик: 6</span>
+c--;
+c--;
+Console.<span class="mt">WriteLine</span>(c);      <span class="cm">// Счетчик: 4</span>
+Console.<span class="mt">WriteLine</span>(!c);     <span class="cm">// False (не пустой)</span></pre>
+          </div>
+
+          <div class="run-block">
+            <button class="run-btn" onclick="runDemo('demo11')">
+              ▶ Запустить пример
+            </button>
+            <div class="output-box" id="demo11">
+              <div class="output-line">
+                <span class="output-label">&gt;</span> Счетчик: 5
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> после c++ → Счетчик: 6
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> после c-- c-- → Счетчик:
+                4
+              </div>
+              <div class="output-line">
+                <span class="output-label">&gt;</span> !c →
+                <span style="color: #e0834a">False</span> (не пустой)
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- GOOD/BAD practices -->
+        <div class="card">
+          <div class="card-title">✅ Правила хорошей перегрузки операторов</div>
+          <div class="info-box success">
+            <strong>✅ Делать так</strong>
+            <ul class="nice" style="margin-top: 0.4rem">
+              <li>
+                Перегружать оператор только если его смысл
+                <strong>интуитивен</strong> (+ для вектора — логично, + для
+                «студента» — нет)
+              </li>
+              <li>
+                Сохранять
+                <strong>математические свойства</strong> (коммутативность, где
+                ожидается)
+              </li>
+              <li>
+                Всегда перегружать <code>==</code> и <code>!=</code> в
+                <strong>паре</strong>
+              </li>
+            </ul>
+          </div>
+          <div class="info-box warn">
+            <strong>⚠️ Избегать</strong>
+            <ul class="nice" style="margin-top: 0.4rem">
+              <li>
+                Перегрузок, которые <strong>запутывают</strong> код (+ как
+                «удалить», * как «добавить»)
+              </li>
+              <li>
+                Изменения <strong>состояния</strong> объекта в операторе (лучше
+                возвращать новый объект)
+              </li>
+              <li>
+                Перегрузки операторов для классов, где это
+                <strong>нелогично</strong>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <hr class="divider" />
+
+      <!-- ───────────────────── SECTION 5 QUIZ ───────────────────── -->
+      <section class="section" id="quiz">
+        <h2 class="section-title">
+          <span class="num">05</span> Проверь себя 🧠
+        </h2>
+
+        <div id="quiz-container">
+          <!-- Quiz 1 -->
+          <div class="quiz-card" id="q1" data-question="1">
+            <div class="quiz-q">
+              ❓ Что такое перегрузка метода (method overloading)?
+            </div>
+            <div class="quiz-options">
+              <button class="quiz-opt" onclick="answer(this, false, 'q1')">
+                A. Вызов метода родительского класса через <code>base</code>
+              </button>
+              <button class="quiz-opt" onclick="answer(this, true, 'q1')">
+                B. Несколько методов с одинаковым именем, но разными параметрами
+              </button>
+              <button class="quiz-opt" onclick="answer(this, false, 'q1')">
+                C. Изменение реализации метода в дочернем классе через
+                <code>override</code>
+              </button>
+              <button class="quiz-opt" onclick="answer(this, false, 'q1')">
+                D. Метод, принимающий бесконечное количество параметров
+              </button>
+            </div>
+            <div class="quiz-feedback" id="q1-fb"></div>
+            <button
+              class="quiz-next"
+              id="q1-next"
+              onclick="nextQuiz('q1', 'q2')"
+            >
+              Далее →
+            </button>
+          </div>
+
+          <!-- Quiz 2 -->
+          <div
+            class="quiz-card"
+            id="q2"
+            data-question="2"
+            style="display: none"
+          >
+            <div class="quiz-q">
+              ❓ Какая из пар методов НЕ является корректной перегрузкой?
+            </div>
+            <div class="quiz-options">
+              <button class="quiz-opt" onclick="answer(this, false, 'q2')">
+                A. <code>Sum(int a, int b)</code> и
+                <code>Sum(int a, int b, int c)</code>
+              </button>
+              <button class="quiz-opt" onclick="answer(this, false, 'q2')">
+                B. <code>Show(string s)</code> и <code>Show(int n)</code>
+              </button>
+              <button class="quiz-opt" onclick="answer(this, true, 'q2')">
+                C. <code>int Get()</code> и <code>string Get()</code>
+              </button>
+              <button class="quiz-opt" onclick="answer(this, false, 'q2')">
+                D. <code>Draw(double r)</code> и
+                <code>Draw(double w, double h)</code>
+              </button>
+            </div>
+            <div class="quiz-feedback" id="q2-fb"></div>
+            <button
+              class="quiz-next"
+              id="q2-next"
+              onclick="nextQuiz('q2', 'q3')"
+            >
+              Далее →
+            </button>
+          </div>
+
+          <!-- Quiz 3 -->
+          <div
+            class="quiz-card"
+            id="q3"
+            data-question="3"
+            style="display: none"
+          >
+            <div class="quiz-q">
+              ❓ Когда компилятор выбирает, какой перегруженный метод вызвать?
+            </div>
+            <div class="quiz-options">
+              <button class="quiz-opt" onclick="answer(this, false, 'q3')">
+                A. Во время выполнения программы (runtime)
+              </button>
+              <button class="quiz-opt" onclick="answer(this, true, 'q3')">
+                B. Во время компиляции (compile-time)
+              </button>
+              <button class="quiz-opt" onclick="answer(this, false, 'q3')">
+                C. При первом запуске программы
+              </button>
+              <button class="quiz-opt" onclick="answer(this, false, 'q3')">
+                D. Рандомно
+              </button>
+            </div>
+            <div class="quiz-feedback" id="q3-fb"></div>
+            <button
+              class="quiz-next"
+              id="q3-next"
+              onclick="nextQuiz('q3', 'q4')"
+            >
+              Далее →
+            </button>
+          </div>
+
+          <!-- Quiz 4 -->
+          <div
+            class="quiz-card"
+            id="q4"
+            data-question="4"
+            style="display: none"
+          >
+            <div class="quiz-q">
+              ❓ Как объявляется перегруженный оператор в C#?
+            </div>
+            <div class="quiz-options">
+              <button class="quiz-opt" onclick="answer(this, false, 'q4')">
+                A. <code>override operator +(Type a, Type b)</code>
+              </button>
+              <button class="quiz-opt" onclick="answer(this, false, 'q4')">
+                B. <code>def operator+(Type a, Type b)</code>
+              </button>
+              <button class="quiz-opt" onclick="answer(this, true, 'q4')">
+                C. <code>public static Type operator +(Type a, Type b)</code>
+              </button>
+              <button class="quiz-opt" onclick="answer(this, false, 'q4')">
+                D. <code>virtual Type operator +(Type a, Type b)</code>
+              </button>
+            </div>
+            <div class="quiz-feedback" id="q4-fb"></div>
+            <button
+              class="quiz-next"
+              id="q4-next"
+              onclick="nextQuiz('q4', 'q5')"
+            >
+              Далее →
+            </button>
+          </div>
+
+          <!-- Quiz 5 -->
+          <div
+            class="quiz-card"
+            id="q5"
+            data-question="5"
+            style="display: none"
+          >
+            <div class="quiz-q">
+              ❓ Если ты перегружаешь <code>==</code>, что еще
+              <strong>обязательно</strong> нужно перегрузить?
+            </div>
+            <div class="quiz-options">
+              <button class="quiz-opt" onclick="answer(this, false, 'q5')">
+                A. Оператор <code>+</code>
+              </button>
+              <button class="quiz-opt" onclick="answer(this, false, 'q5')">
+                B. Оператор <code>&gt;</code>
+              </button>
+              <button class="quiz-opt" onclick="answer(this, true, 'q5')">
+                C. Оператор <code>!=</code>
+              </button>
+              <button class="quiz-opt" onclick="answer(this, false, 'q5')">
+                D. Оператор <code>!</code>
+              </button>
+            </div>
+            <div class="quiz-feedback" id="q5-fb"></div>
+            <button class="quiz-next" id="q5-next" onclick="showResult()">
+              Завершить →
+            </button>
+          </div>
+
+          <!-- Result -->
+          <div id="quiz-result" style="display: none" class="card">
+            <div style="text-align: center; padding: 1rem 0">
+              <div
+                style="font-size: 3rem; margin-bottom: 0.5rem"
+                id="result-emoji"
+              >
+                🎉
+              </div>
+              <div
+                style="
+                  font-family: &quot;Syne&quot;, sans-serif;
+                  font-weight: 800;
+                  font-size: 1.4rem;
+                  margin-bottom: 0.3rem;
+                "
+                id="result-title"
+              >
+                Отлично!
+              </div>
+              <div
+                id="result-score"
+                style="
+                  font-size: 1rem;
+                  color: var(--text2);
+                  margin-bottom: 1rem;
+                "
+              ></div>
+              <button
+                onclick="restartQuiz()"
+                style="
+                  background: var(--accent);
+                  color: #fff;
+                  border: none;
+                  border-radius: 8px;
+                  padding: 0.6rem 1.5rem;
+                  font-size: 0.9rem;
+                  font-weight: 700;
+                  font-family: &quot;Nunito&quot;, sans-serif;
+                  cursor: pointer;
+                "
+              >
+                🔄 Пройти еще раз
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Summary -->
+      <div class="card" style="margin-bottom: 2rem">
+        <div class="card-title">🏁 Итог</div>
+        <div class="steps">
+          <div class="step">
+            <div class="step-num">✓</div>
+            <div class="step-content">
+              <strong>Статический полиморфизм</strong> решается на этапе
+              компиляции, а не выполнения.
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">✓</div>
+            <div class="step-content">
+              <strong>Перегрузка методов</strong> — одинаковые имена, разные
+              параметры (количество, тип, порядок).
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">✓</div>
+            <div class="step-content">
+              <strong>Перегрузка операторов</strong> — собственное поведение
+              <code>+</code>, <code>-</code>, <code>==</code> и других для твоих
+              классов.
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">✓</div>
+            <div class="step-content">
+              Тип возврата <strong>НЕ определяет</strong> перегрузку.
+              <code>==</code> и <code>!=</code> перегружаются только
+              <strong>в паре</strong>.
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer>
+      <p>📚 © 2026 GlebKievsky. Все права защищены.</p>
+      <p style="margin-top: 0.3rem; color: var(--text3)">
+        Продолжай учиться — ты на правильном пути! 🚀
+      </p>
+    </footer>
+
+    <script>
+      // ── Theme Management ──
+      let currentTheme = "system";
+
+      function applyTheme(theme) {
+        if (theme === "dark") {
+          document.documentElement.setAttribute("data-theme", "dark");
+        } else if (theme === "light") {
+          document.documentElement.removeAttribute("data-theme");
+        } else {
+          // system
+          const prefersDark = window.matchMedia(
+            "(prefers-color-scheme: dark)",
+          ).matches;
+          if (prefersDark)
+            document.documentElement.setAttribute("data-theme", "dark");
+          else document.documentElement.removeAttribute("data-theme");
+        }
+      }
+
+      function setTheme(theme) {
+        currentTheme = theme;
+        localStorage.setItem("theme", theme);
+        applyTheme(theme);
+        document
+          .querySelectorAll(".theme-btn")
+          .forEach((b) => b.classList.remove("active"));
+        document.getElementById("btn-" + theme).classList.add("active");
+      }
+
+      // On load: respect saved preference or default to system
+      (function () {
+        const saved = localStorage.getItem("theme") || "system";
+        currentTheme = saved;
+        // applyTheme(saved); — убрано, так как первичная установка теперь в <head> (предотвращение FOUC)
+        document
+          .querySelectorAll(".theme-btn")
+          .forEach((b) => b.classList.remove("active"));
+        const btn = document.getElementById("btn-" + saved);
+        if (btn) btn.classList.add("active");
+      })();
+
+      // Listen for system preference changes
+      window
+        .matchMedia("(prefers-color-scheme: dark)")
+        .addEventListener("change", () => {
+          if (currentTheme === "system") applyTheme("system");
+        });
+
+      // ── Progress Bar ──
+      window.addEventListener("scroll", () => {
+        const el = document.documentElement;
+        const pct = (el.scrollTop / (el.scrollHeight - el.clientHeight)) * 100;
+        document.getElementById("progress").style.width = pct + "%";
+      });
+
+      // ── Copy Button ──
+      function copyCode(btn) {
+        const pre = btn.closest(".code-wrap").querySelector("pre");
+        const text = pre.innerText;
+        navigator.clipboard.writeText(text).then(() => {
+          btn.textContent = "✓ copied";
+          btn.classList.add("copied");
+          setTimeout(() => {
+            btn.textContent = "copy";
+            btn.classList.remove("copied");
+          }, 1800);
+        });
+      }
+
+      // ── Run Demo ──
+      function runDemo(id) {
+        const box = document.getElementById(id);
+        if (box.classList.contains("show")) return;
+        box.classList.add("show");
+        box.querySelectorAll(".output-line").forEach((line, i) => {
+          line.style.opacity = "0";
+          line.style.transform = "translateX(-8px)";
+          setTimeout(() => {
+            line.style.transition = "all 0.2s";
+            line.style.opacity = "1";
+            line.style.transform = "translateX(0)";
+          }, i * 120);
+        });
+      }
+
+      // ── Accordion ──
+      function toggleAccordion(head) {
+        const item = head.parentElement;
+        const body = item.querySelector(".accordion-body");
+        const isOpen = item.classList.contains("open");
+        // close siblings
+        item.parentElement.querySelectorAll(".accordion-item").forEach((i) => {
+          i.classList.remove("open");
+          i.querySelector(".accordion-body").classList.remove("open");
+        });
+        if (!isOpen) {
+          item.classList.add("open");
+          body.classList.add("open");
+        }
+      }
+
+      // ── Quiz ──
+      let score = 0;
+      const messages = {
+        q1: {
+          ok: "🎉 Правильно! Перегрузка — это несколько методов с одинаковым именем и разными параметрами.",
+          fail: "❌ Не совсем. Перегрузка — несколько методов с одинаковым именем, но разными параметрами.",
+        },
+        q2: {
+          ok: "🎉 Верно! Два метода с одинаковым именем и параметрами, но разным типом возврата — это ошибка компиляции.",
+          fail: "❌ Нет. Вариант C — два метода отличаются только возвращаемым типом (int vs string). C# не позволяет такую перегрузку!",
+        },
+        q3: {
+          ok: '🎉 Точно! Статический полиморфизм разрешается во время компиляции — отсюда и название "статический".',
+          fail: "❌ Не так. Статический полиморфизм — это compile-time, то есть решение принимается во время компиляции.",
+        },
+        q4: {
+          ok: "🎉 Правильно! Обязательно `public static` и ключевое слово `operator`.",
+          fail: "❌ Нет. Правильный синтаксис: `public static ТипВозврата operator +(Тип a, Тип b)`",
+        },
+        q5: {
+          ok: "🎉 Да! C# требует перегружать == и != только в паре — иначе ошибка компиляции.",
+          fail: "❌ Нет. При перегрузке == обязательно нужно перегрузить и !=. Они идут только в паре!",
+        },
+      };
+
+      function answer(btn, isCorrect, qId) {
+        const card = document.getElementById(qId);
+        card.querySelectorAll(".quiz-opt").forEach((b) => {
+          b.disabled = true;
+        });
+        btn.classList.add(isCorrect ? "correct" : "wrong");
+        if (!isCorrect) {
+          card.querySelectorAll(".quiz-opt").forEach((b) => {
+            if (b.onclick.toString().includes("true"))
+              b.classList.add("correct");
+          });
+        }
+        if (isCorrect) score++;
+        const fb = document.getElementById(qId + "-fb");
+        fb.textContent = isCorrect ? messages[qId].ok : messages[qId].fail;
+        fb.className = "quiz-feedback show " + (isCorrect ? "ok" : "fail");
+        document.getElementById(qId + "-next").classList.add("show");
+      }
+
+      function nextQuiz(current, next) {
+        document.getElementById(current).style.display = "none";
+        document.getElementById(next).style.display = "block";
+        document
+          .getElementById(next)
+          .scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      function showResult() {
+        document.getElementById("q5").style.display = "none";
+        const res = document.getElementById("quiz-result");
+        res.style.display = "block";
+        res.scrollIntoView({ behavior: "smooth", block: "start" });
+        const emoji = score === 5 ? "🏆" : score >= 3 ? "🎉" : "📚";
+        const title =
+          score === 5
+            ? "Отлично! Ты — мастер!"
+            : score >= 3
+              ? "Молодец!"
+              : "Продолжай учиться!";
+        document.getElementById("result-emoji").textContent = emoji;
+        document.getElementById("result-title").textContent = title;
+        document.getElementById("result-score").textContent =
+          `Правильных ответов: ${score} из 5`;
+      }
+
+      function restartQuiz() {
+        score = 0;
+        ["q1", "q2", "q3", "q4", "q5"].forEach((qId) => {
+          const card = document.getElementById(qId);
+          card.style.display = qId === "q1" ? "block" : "none";
+          card.querySelectorAll(".quiz-opt").forEach((b) => {
+            b.disabled = false;
+            b.classList.remove("correct", "wrong");
+          });
+          const fb = document.getElementById(qId + "-fb");
+          fb.className = "quiz-feedback";
+          fb.textContent = "";
+          document.getElementById(qId + "-next").classList.remove("show");
+        });
+        document.getElementById("quiz-result").style.display = "none";
+        document
+          .getElementById("q1")
+          .scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    </script>
+  </body>
+</html>
